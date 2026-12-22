@@ -10,6 +10,7 @@ A personal collection of reusable [Agent Skills](https://agentskills.io/) for co
 | :--- | :--- | :--- |
 | [`visual-craft`](skills/visual-craft/SKILL.md) | Manual (`/visual-craft`) | High-craft iterative build–inspect–critique loop for 3D scenes, frontend UIs, interactive tools, and motion/video work, with on-demand domain checklists (`3d-game`, `frontend-ui`, `video-motion`). |
 | [`ship-craft`](skills/ship-craft/SKILL.md) | Manual (`/ship-craft`) | End-to-end build, live execution, adversarial QA, and polish loop to bring web apps, native desktop/mobile apps, or compiled/CLI systems to ship-ready completeness (`web-app`, `native-app`, `cli-systems`). |
+| [`verify-craft`](skills/verify-craft/SKILL.md) | Manual (`/verify-craft`) | Invariant-driven testing, stateful property/fuzzing, formal verification, and mutation-falsification loop to build durable, non-rubber-stamp test suites (`functional-e2e`, `property-fuzz`, `formal-methods`). |
 
 ## Repository Structure
 
