@@ -1,5 +1,32 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# skill
+# Personal Agent Skills
 
-Created in [T3 Code](https://t3.codes).
+A personal collection of reusable [Agent Skills](https://agentskills.io/) for coding and creative workflows.
+
+## Skills
+
+| Skill | Invocation | Description |
+| :--- | :--- | :--- |
+| [`visual-craft`](skills/visual-craft/SKILL.md) | Manual (`/visual-craft`) | High-craft iterative build–inspect–critique loop for 3D scenes, frontend UIs, interactive tools, and motion/video work, with on-demand domain checklists (`3d-game`, `frontend-ui`, `video-motion`). |
+
+## Repository Structure
+
+```text
+skills/
+└── <skill-name>/
+    ├── SKILL.md
+    └── references/        # Optional domain-specific references loaded on demand
+```
+
+## Installation
+
+Install all skills or a specific skill via `skills` CLI:
+
+```bash
+npx skills add hestudy/skill
+# or install a single skill
+npx skills add hestudy/skill --skill visual-craft
+```
+
+Or copy / symlink individual folders under `skills/<skill-name>` into your agent's global skills directory (`~/.agents/skills/`, `~/.claude/skills/`, `~/.gemini/config/skills/`).
