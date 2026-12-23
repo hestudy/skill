@@ -26,8 +26,14 @@ Pair each prompt with **1–2 one-sentence probes** chosen specifically to falsi
   - *Probe pattern*: let the scene idle after load, then apply and release a sharp impulse.
   - *Example*: *"Wait two seconds with no input, then flick and release; resting elements must stay poised at load and recover cleanly without clipping."*
 
-## 3. Interactive tool & state shortcuts
+## 3. Interactive UI motion & state shortcuts
 
+- **Locked/canned transitions instead of interruptible continuous motion**
+  - *Probe pattern*: trigger a morph or expand, then reverse it ~120ms mid-flight and inspect intermediate frames.
+  - *Example*: *"Click expand, then click collapse 120ms mid-flight; the shell must reverse smoothly from its current position without teleporting, slicing inner buttons, or letting flying elements collide over legible text."*
+- **Threshold-only drags instead of gesture velocity handoff**
+  - *Probe pattern*: flick a draggable sheet or carousel briefly and release before halfway, then contrast with a slow gentle tug.
+  - *Example*: *"Flick the expanded card down quickly and release halfway; release velocity must carry it cleanly to collapse, whereas a slow shallow tug must spring back open."*
 - **Decorative visuals disconnected from real controls**
   - *Probe pattern*: sweep a control across min, mid, and max and check 1:1 scale, curve, and output alignment.
   - *Example*: *"Drag the cutoff knob from min to max; the indicator arc, plotted response curve, and live audio spectrum must track 1:1."*

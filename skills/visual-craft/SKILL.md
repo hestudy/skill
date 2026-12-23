@@ -15,7 +15,8 @@ Identify what you are building and read its reference file before designing or c
 - **3D scenes, WebGL/Three.js, shaders, games** → [`references/3d-game.md`](references/3d-game.md)
 - **Procedural shaders, micro-dioramas & physics/field simulations** → [`references/interactive-sim.md`](references/interactive-sim.md)
 - **Frontend UI, interactive web apps, hardware/tool interfaces, dashboards** → [`references/frontend-ui.md`](references/frontend-ui.md)
-- **Video, motion graphics, title sequences, animations** → [`references/video-motion.md`](references/video-motion.md)
+- **Real-time UI motion, springs, shared-element morphs & gesture micro-interactions** → [`references/ui-motion.md`](references/ui-motion.md)
+- **Video, motion graphics, title sequences, linear animations** → [`references/video-motion.md`](references/video-motion.md)
 - **Other visual media** (illustrations, decks, print/SVG) → load the closest reference above and write down 4–6 concrete failure modes specific to the medium before building.
 
 ## 2. Ground the visual direction

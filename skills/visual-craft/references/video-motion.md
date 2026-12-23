@@ -18,7 +18,7 @@ Inspect every item below on both extracted keyframe strips and consecutive-frame
 
 - **Consecutive-frame inspection**: do not judge motion from isolated hero stills alone—inspect frame-by-frame strips (e.g., 5–10 consecutive frames) across every transition, impact peak, particle burst, and rapid camera move.
 - **Eliminate motion defects**: hunt for single-frame pops, strobing highlights, jittering thin lines, abrupt easing kinks, or accidental dead holds where motion stalls without intent.
-- **Rhythm & arc**: verify clear beat progression (opening hook → build/reveal → peak → settled brand/end hold) with purposeful camera choreography and eased velocity curves.
+- **Rhythm, mass & choreography**: verify clear beat progression (opening hook → build/reveal → peak → settled brand/end hold), calibrated physical mass (heavy structural elements lead while secondary details follow with crisp stagger and asymmetric enter/exit energy), and tight audio/beat lock whenever a soundtrack or SFX track is present.
 
 ## 4. Two-tier render & encoded output check
 
