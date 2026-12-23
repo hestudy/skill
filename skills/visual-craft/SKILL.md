@@ -13,6 +13,7 @@ Build something that genuinely impresses. Override the default rush to a first w
 Identify what you are building and read its reference file before designing or coding. Load only the branch(es) that apply; for hybrid work (such as a 3D-rendered video), load both.
 
 - **3D scenes, WebGL/Three.js, shaders, games** → [`references/3d-game.md`](references/3d-game.md)
+- **Procedural shaders, micro-dioramas & physics/field simulations** → [`references/interactive-sim.md`](references/interactive-sim.md)
 - **Frontend UI, interactive web apps, hardware/tool interfaces, dashboards** → [`references/frontend-ui.md`](references/frontend-ui.md)
 - **Video, motion graphics, title sequences, animations** → [`references/video-motion.md`](references/video-motion.md)
 - **Other visual media** (illustrations, decks, print/SVG) → load the closest reference above and write down 4–6 concrete failure modes specific to the medium before building.
@@ -21,9 +22,9 @@ Identify what you are building and read its reference file before designing or c
 
 Before writing production code, establish a concrete target look:
 - Define the specific visual reference (materials, lighting palette, typography, camera/framing, motion feel) and name what makes it unmistakable.
-- Identify the 3 hardest visual or interaction risks where default AI output looks fake or generic.
+- Identify the 3 hardest visual or interaction risks where default AI output looks fake or generic, plus 1–2 falsifiable interactive probes (inherit any anti-fake probes already in the user's prompt).
 
-**Done when:** you have a concrete aesthetic target and a short list of failure modes to prevent, anchored to the loaded domain reference.
+**Done when:** you have a concrete aesthetic target, a short list of failure modes, and 1–2 live probes to verify, anchored to the loaded domain reference.
 
 ## 3. Build a runnable rough pass early
 
@@ -51,7 +52,7 @@ Once you believe the artifact is ready, spawn a **fresh-context subagent** (with
 
 Give the critic:
 - The user's original goal and the loaded domain reference checklist (`references/*.md`).
-- Fresh full-resolution captures of all key views, states, close-ups, and/or rendered video frames (plus the entry file if interactive verification is possible).
+- Fresh full-resolution captures of all key views, states, close-ups, and/or rendered video frames (plus the entry file and any interactive probes from Step 2 to test live rather than from static stills alone).
 - Explicit instructions to act as a demanding domain art director / QA reviewer: skip praise, rank the worst concrete defects with exact locations, and call out anything that looks generic, misaligned, flickering, or fake.
 
 Treat valid defects as blocking: execute **1 targeted final polish pass** fixing them, re-render/re-verify the affected captures, and confirm zero regressions. Only run a second critic pass if you had to perform a major structural rebuild.
