@@ -16,20 +16,26 @@ Load only the reference(s) needed for the current phase:
 - **Scene architecture, Look-Dev & Blender 5.x optics** → [`references/lookdev-and-architecture.md`](references/lookdev-and-architecture.md)
 - **Seamless shot extensions & lighting-only reshoots** → [`references/reshoot-and-extension.md`](references/reshoot-and-extension.md)
 - **Hybrid cloud Cycles rendering via `colab-mcp` (L4/A100/H100)** → [`references/colab-gpu-farm.md`](references/colab-gpu-farm.md)
-- **Reusable production scripts** → `scripts/` (`probe.py`, `render_runner.py`, `clearance_check.py`, `contact_sheet.py`, `progression_sheet.py`, `verify_delivery.py`, `pack_for_colab.py`, `colab_bootstrap.py`, `run_draft.sh`, `run_production.sh`). Copy `scripts/` into the project's `scaffold/` (or invoke directly via `SCAFFOLD_DIR`).
+- **Reusable production scripts** → `scripts/` (`probe.py`, `render_runner.py`, `draft_pipeline.py`, `animatic.py`, `export_web_preview.py`, `clearance_check.py`, `contact_sheet.py`, `progression_sheet.py`, `verify_delivery.py`, `pack_for_colab.py`, `colab_bootstrap.py`, `run_draft.sh`, `run_production.sh`). Copy `scripts/` into the project's `scaffold/` (or invoke directly via `SCAFFOLD_DIR`).
 
 ---
 
-## Fast Pre-Production Ladder (Default: Draft First, Master Only After Approval)
+## Fast Pre-Production Ladder (Default: Headless Fast Draft First, Master Only After Approval)
 
-| Tier | Preset | Engine & Spec | Typical 4–10s Time (Apple Silicon) | Purpose |
+| Tier | Preset / Mode | Engine & Spec | Typical 4–10s Time (Apple Silicon) | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
-| **L0 · Blocking** | `--preset playblast` | Workbench, 640×360, no raytracing | **5–15 s** | Scale, blocking, camera comfort, zero clipping |
-| **L1 · Motion Draft** | `--preset draft-eevee` | EEVEE (raytracing on), 960×540, 16 samples | **30 s–2 min** | Full-speed synced-audio draft MP4 (pacing & mood) |
-| **L2 · Look-Dev Stills** | `--preset preview-cycles` | Cycles GPU + OIDN, 960×540 (or 640×360), 32 samples | **20–40 s (6 frames)** | True path-traced realism (refraction, SSS, volumetrics) |
-| **L3 · Final Master** | `--preset master` | Cycles GPU + OIDN High, 1280×720+, 64–112 samples | **20 min–4 hr** (or **3–12× faster** on Colab A100/H100) | Unattended final render ONLY after L1+L2 sign-off |
+| **L0 · Blocking / 3D Web** | `MODE=playblast` or `export_web_preview.py` | Workbench 640×360 12fps JPEG / self-contained GLB+Three.js HTML | **3–15 s** | Zero-GUI blocking, camera orbit check, zero clipping |
+| **L1A · Beat Animatic** | `MODE=animatic` (`animatic.py`) | 8–12 beat frames in `preview-cycles-fast` (640×360, 16spp, FAST OIDN, persistent) + synced WAV | **15–30 s** | Fastest way to review **true Cycles look + audio pacing** remotely |
+| **L1B · Fast Motion Draft** | `MODE=fast` (default `run_draft.sh`) | Single-process: `draft-eevee-fast` (640×360, 12fps, 6spp, JPEG, no RT/MB/comp) + 6 `preview-cycles-fast` stills | **15–45 s** | Full-motion synced-audio draft + photoreal hero sheet in seconds |
+| **L2 · Sign-Off Draft** | `MODE=signoff` | Single-process: `draft-eevee` (960×540, 24fps, 16spp, RT on) + 6 `preview-cycles` (960×540, 32spp, HIGH OIDN) | **1–4 min** | Final pre-Master quality sign-off (motion blur, raytraced EEVEE, high OIDN) |
+| **L3 · Final Master** | `--preset master` | Cycles GPU + OIDN High, 1280×720+, 64–112 samples | **20 min–4 hr** (or **3–12× faster** on Colab A100/H100) | Unattended final render ONLY after L1/L2 sign-off |
 
-**Default Stop Gate**: Unless the user explicitly requests end-to-end Master rendering up front, **always pause at Stage 3** after delivering `output/draft_preview.mp4`, `output/draft_cycles_sheet.png`, `renders/progression.png`, clearance report, and an empirically measured Stage 3C Master ETA.
+**Headless Iteration Accelerators**:
+- **Single-process draft (`draft_pipeline.py`)**: Runs hot-patch + clearance + motion draft + Cycles hero stills in **one** Blender launch instead of 3 cold starts.
+- **Hot-patch lighting/look (`--patch-script scripts/lighting.py`)**: Reloads lighting/look directly on an existing `scene.blend` in memory—skipping full geometry rebuilds (`build.py`) during Look-Dev.
+- **Macro render border (`--border 0.25,0.25,0.75,0.75`)**: Renders only the active 25% focal region at full native detail (~3–4× faster for close-up dial/eye/glass tuning).
+
+**Default Stop Gate**: Unless the user explicitly requests end-to-end Master rendering up front, **always pause at Stage 3** after delivering `output/draft_preview.mp4` (or `output/animatic.mp4`), `output/draft_cycles_sheet.png`, `renders/progression.png`, clearance report, and an empirically measured Stage 3C Master ETA.
 
 ---
 
@@ -49,19 +55,21 @@ Read [`references/lookdev-and-architecture.md`](references/lookdev-and-architect
 
 ### Stage 2 — Visual Look-Dev Loop (Minimum 3 Rounds)
 Never judge 3D realism from code alone:
-1. Render the 6 fixed checkpoint frames at `640×360`, 32 samples Cycles GPU into `renders/round0/` via `scripts/render_runner.py`.
+1. Render the 6 fixed checkpoint frames with `--preset preview-cycles-fast` (`640×360`, 16 samples, FAST OIDN, auto persistent data) into `renders/round0/` via `scripts/render_runner.py`.
 2. **Visually inspect every single rendered PNG.** Rank concrete flaws worst-first (disconnected geometry, plastic speculars, washed-out shadows, crystal/glass glare blocking focal detail, wrong DOF distance, noisy volumetrics, flat silhouettes).
-3. Fix only the responsible module(s), rebuild `scene.blend`, and render `renders/round1/`, `round2/`, `round3/` until every still reads like a film frame.
+3. Fix only the responsible module(s): for lighting/look-only tweaks, hot-patch directly via `--patch-script scripts/lighting.py` without rebuilding `scene.blend`; for hero macro details, use `--border 0.25,0.25,0.75,0.75` for 4× faster native-detail inspection. Render `renders/round1/`, `round2/`, `round3/` until every still reads like a film frame.
 4. For tricky macro heroes (hands/paws, watch dials, glass/crema, foliage), run isolated close-up studies before full integration.
 5. Build `renders/progression.png` via `scripts/progression_sheet.py` so every round's improvement is visually auditable.
 
 ### Stage 3 — Three Hard Pre-Production Gates & Draft Package
 Do NOT launch Master rendering until all three gates pass:
-- **Gate 3A — Clearance & Exposure Stability**: Run `scripts/clearance_check.py` at 1/4-frame substeps across the entire frame range. Require zero mesh intrusions within `clip_start + margin` and smooth single-frame EV steps.
-- **Gate 3B — Fast Motion Draft + Cycles Hero Sheet**: Run `scripts/run_draft.sh` to deliver:
-  - `output/draft_preview.mp4` — full-length 960×540 EEVEE motion draft with synced `output/audio.wav`
-  - `output/draft_cycles_sheet.png` — 6 full-clarity 960×540 Cycles Metal hero stills
-  - Visually inspect both before proceeding.
+- **Gate 3A — Clearance & Exposure Stability**: Run `scripts/clearance_check.py` (automatically included in single-process `run_draft.sh`) at 1/4-frame substeps across the entire frame range. Require zero mesh intrusions within `clip_start + margin` and smooth single-frame EV steps.
+- **Gate 3B — Fast Motion Draft / Animatic + Cycles Hero Sheet**: Run `scripts/run_draft.sh`:
+  - `MODE=fast` (default, ~15–45 s): single-process `draft-eevee-fast` (`output/draft_preview.mp4`, 640×360 12fps + synced `audio.wav`) + 6 `preview-cycles-fast` hero stills (`output/draft_cycles_sheet.png`).
+  - `MODE=animatic` (~15–30 s): 8–12 `preview-cycles-fast` beat frames assembled into `output/animatic.mp4` + annotated `output/animatic_sheet.png` (ideal for remote headless pacing + Cycles look review).
+  - `MODE=signoff` (optional before final Master): full 960×540 24fps raytraced EEVEE + 960×540 32spp HIGH-OIDN Cycles stills.
+  - Add `EXPORT_WEB_PREVIEW=1` anytime to emit a self-contained headless 3D viewer (`output/web_preview.html`) for free-orbit spatial inspection.
+  - Visually inspect the deliverables before proceeding.
 - **Gate 3C — Sampling Benchmark**: Benchmark the 2 hardest frames (darkest/volumetric + closest macro) at target resolution across 2 candidate sample budgets (e.g., `64` vs `96` or `112` samples) to choose the noise-free sweet spot and compute an exact Master ETA.
 - **Director Sign-Off Pause**: Present the Draft Package + Master ETA and wait for approval (unless end-to-end Master was requested).
 

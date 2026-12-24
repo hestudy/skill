@@ -31,8 +31,16 @@ def make_sheet(paths: list[Path], out: Path, cols: int = 3, tile_width: int | No
     canvas.save(out, compress_level=4)
 
 
+def resolve_frame_path(frames_dir: Path, frame: int) -> Path:
+    for ext in ("png", "jpg", "jpeg"):
+        cand = frames_dir / f"{frame:04d}.{ext}"
+        if cand.is_file():
+            return cand
+    return frames_dir / f"{frame:04d}.png"
+
+
 def build_hero_sheet(frames_dir: Path, heroes: list[int], out: Path, stills_dir: Path | None = None, cols: int = 3) -> None:
-    paths = [frames_dir / f"{f:04d}.png" for f in heroes]
+    paths = [resolve_frame_path(frames_dir, f) for f in heroes]
     if len(paths) != len(set(paths)):
         raise ValueError("Hero frame list contains duplicates.")
     missing = [p for p in paths if not p.is_file()]

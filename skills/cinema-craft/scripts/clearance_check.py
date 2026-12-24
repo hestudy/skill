@@ -54,12 +54,9 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
-def main():
-    import bpy
+def run_clearance(scene, opt) -> dict:
     from mathutils import Vector
 
-    opt = parse_args()
-    scene = bpy.context.scene
     cam = scene.camera
     if cam is None:
         raise RuntimeError("No active camera in scene.")
@@ -124,6 +121,14 @@ def main():
 
     min_clearance = float(cam.data.clip_start) + opt.margin
     summary = check_thresholds(records, min_clearance=min_clearance, max_ev_step=opt.max_ev_step)
+    return summary
+
+
+def main():
+    import bpy
+
+    opt = parse_args()
+    summary = run_clearance(bpy.context.scene, opt)
     print(json.dumps(summary, indent=2), flush=True)
 
 

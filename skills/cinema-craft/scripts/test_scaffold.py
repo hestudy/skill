@@ -28,6 +28,9 @@ import progression_sheet
 import verify_delivery
 import pack_for_colab
 import colab_bootstrap
+import animatic
+import draft_pipeline
+import export_web_preview
 
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 
@@ -105,7 +108,37 @@ def main():
             lambda: render_runner.enforce_immutability(frames / "sub", [frames]),
             "immutable directory",
         )
-        print("[PASS] render_runner: presets, Blender 4/5 engine resolver, frame spec, CRC integrity, immutability")
+        # Fast presets, border validation, JPEG validation, persistent-data policy, hot-patch
+        opt_efast = render_runner.parse_args(["--preset", "draft-eevee-fast", "--frames", "1-12-2", "--out", str(frames)])
+        assert (opt_efast.engine, opt_efast.width, opt_efast.samples, opt_efast.format, opt_efast.eevee_raytracing, opt_efast.use_compositor) == (
+            "eevee", 640, 6, "jpeg", False, False
+        )
+        opt_cfast = render_runner.parse_args(["--preset", "preview-cycles-fast", "--frames", "1,4,8,12", "--out", str(frames)])
+        assert (opt_cfast.engine, opt_cfast.samples, opt_cfast.denoising_quality, opt_cfast.max_bounces) == (
+            "cycles", 16, "FAST", 4
+        )
+        assert render_runner.resolve_persistent_data(opt_cfast, frame_count=6) is True
+        assert render_runner.resolve_persistent_data(opt_cfast, frame_count=96) is False
+        opt_master = render_runner.parse_args(["--preset", "master", "--frames", "1-6", "--out", str(frames)])
+        assert render_runner.resolve_persistent_data(opt_master, frame_count=6) is False
+        assert render_runner.parse_border("0.25,0.2,0.75,0.8") == (0.25, 0.2, 0.75, 0.8)
+        assert_raises(
+            "render_runner invalid border",
+            lambda: render_runner.parse_border("0.8,0.2,0.4,0.8"),
+            "Invalid border bounds",
+        )
+        jpg_path = root / "sample.jpg"
+        Image.open(f1).save(jpg_path, format="JPEG", quality=85)
+        assert render_runner.complete_jpeg(jpg_path)
+        bad_jpg = root / "bad.jpg"
+        bad_jpg.write_bytes(jpg_path.read_bytes()[:64])
+        assert not render_runner.complete_jpeg(bad_jpg)
+        patch_file = root / "mock_lighting.py"
+        patch_file.write_text("def apply_patch(scene):\n    scene['patched'] = True\n", encoding="utf-8")
+        mock_scene: dict = {}
+        render_runner.apply_patch_scripts(mock_scene, [str(patch_file)])
+        assert mock_scene.get("patched") is True
+        print("[PASS] render_runner: presets (incl. fast), border, JPEG, auto-persistent, hot-patch, CRC, immutability")
 
         # 2. clearance_check threshold tests
         clean_rec = [
@@ -239,6 +272,40 @@ def main():
         res_tar = colab_bootstrap.pack_results(root, frames, root / "colab_result.tar.gz")
         assert res_tar.is_file() and res_tar.stat().st_size > 100
         print("[PASS] colab pack & bootstrap: bundle SHA-256, GPU tier guard (A100/L4/H100 vs T4/CPU), Blender URL, result tarball")
+
+        # 7. Fast draft pipeline CLI defaults, beat animatic builder, and headless 3D web preview HTML
+        dp_fast = draft_pipeline.parse_args(["--mode", "fast", "--start", "1", "--end", "96"])
+        assert (dp_fast.draft_preset, dp_fast.stride, dp_fast.hero_preset, dp_fast.hero_samples) == (
+            "draft-eevee-fast", 2, "preview-cycles-fast", 16
+        )
+        dp_anim = draft_pipeline.parse_args(["--mode", "animatic", "--start", "1", "--end", "96"])
+        assert dp_anim.draft_preset is None and dp_anim.hero_preset == "preview-cycles-fast"
+
+        durs = animatic.compute_beat_durations([1, 4, 8, 12], end_frame=12, fps=24)
+        assert durs == [(1, 3 / 24), (4, 4 / 24), (8, 4 / 24), (12, 1 / 24)]
+        anim_mp4 = root / "output/animatic.mp4"
+        anim_sheet = root / "output/animatic_sheet.png"
+        anim_rep = animatic.build_animatic(
+            frames, beats=[1, 4, 8, 12], end_frame=12, fps=24,
+            out_mp4=anim_mp4, audio_wav=wav_path, out_sheet=anim_sheet, ffmpeg_bin=FFMPEG,
+        )
+        assert anim_mp4.is_file() and anim_mp4.stat().st_size > 2000
+        assert anim_sheet.is_file() and anim_rep["has_audio"] is True
+
+        web_html = export_web_preview.build_html(
+            {
+                "start": 1, "end": 12, "fps": 24,
+                "scene_center": [0, 0, 0], "scene_radius": 2.0,
+                "camera_frames": [
+                    {"f": 1, "pos": [0, 1, 3], "right": [1, 0, 0], "up": [0, 1, 0], "fwd": [0, 0, -1], "lens_mm": 50.0, "vfov_deg": 27.0, "focus": 3.0}
+                ],
+                "boxes": [],
+            },
+            glb_b64=None,
+            glb_rel_path=None,
+        )
+        assert "Cinema Craft 3D Preview" in web_html and "startFallbackCanvas" in web_html
+        print("[PASS] fast draft pipeline, beat animatic MP4+storyboard, and headless 3D web preview HTML")
 
     print("\nALL SCAFFOLD SELF-TESTS PASSED (0 GPU usage).")
 

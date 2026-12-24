@@ -1,21 +1,39 @@
 #!/bin/zsh
-# Fast Two-Part Pre-Production Draft Package (~2-6 minutes total on Apple Silicon):
-#   Part A: Full-sequence real-time EEVEE draft MP4 (with synced audio) to approve motion & pacing
-#   Part B: 6 Cycles Metal hero stills + contact sheet to approve photorealistic look & lighting
-# Only proceed to run_production.sh (Cycles Master) AFTER director approval of this draft!
+# Headless Pre-Production Draft Pipeline (Single-Process Blender + Fast Modes)
+#
+# Modes (set MODE=...):
+#   - fast (default): ~15-45s total! Single Blender launch -> clearance +
+#                     draft-eevee-fast (640x360, STRIDE=2 12fps, JPEG, no RT/MB/comp)
+#                     + 6 Cycles hero stills (preview-cycles-fast: 640x360, 16spp, FAST OIDN, persistent)
+#   - playblast     : ~10-25s total! Workbench 12fps JPEG + 6 fast Cycles hero stills
+#   - animatic      : ~15-30s total! 8-12 Cycles beat stills + synced audio beat animatic MP4 + storyboard
+#   - signoff       : High-clarity pre-Master sign-off (960x540 24fps EEVEE RT + 960x540 32spp Cycles)
+#
+# Optional accelerators:
+#   - PATCH_SCRIPT=scripts/lighting.py  : hot-reload lighting/look in-memory without rebuilding scene.blend
+#   - SKIP_CLEARANCE=1                  : skip clearance check during pure lighting iterations
+#   - HERO_BORDER=0.25,0.25,0.75,0.75   : render-region 4x crop on hero stills for macro look-dev
+#   - EXPORT_WEB_PREVIEW=1              : also export self-contained headless 3D interactive HTML viewer
 set -euo pipefail
 
 BLEND="${BLEND:-scene.blend}"
+MODE="${MODE:-fast}"
 START_FRAME="${START_FRAME:-1}"
 END_FRAME="${END_FRAME:-96}"
 FPS="${FPS:-24}"
-STRIDE="${STRIDE:-1}"                 # Set STRIDE=2 for ultra-fast 12fps motion draft
-DRAFT_PRESET="${DRAFT_PRESET:-draft-eevee}"  # Use 'playblast' for 10-second Workbench pass
-DRAFT_WIDTH="${DRAFT_WIDTH:-960}"
-DRAFT_SAMPLES="${DRAFT_SAMPLES:-16}"
+STRIDE="${STRIDE:-}"
+DRAFT_PRESET="${DRAFT_PRESET:-}"
+DRAFT_WIDTH="${DRAFT_WIDTH:-}"
+DRAFT_SAMPLES="${DRAFT_SAMPLES:-}"
 HEROES="${HEROES:-1,20,38,58,78,96}"
-HERO_WIDTH="${HERO_WIDTH:-960}"
-HERO_SAMPLES="${HERO_SAMPLES:-32}"
+BEATS="${BEATS:-1,14,28,42,56,70,84,96}"
+HERO_PRESET="${HERO_PRESET:-}"
+HERO_WIDTH="${HERO_WIDTH:-}"
+HERO_SAMPLES="${HERO_SAMPLES:-}"
+HERO_BORDER="${HERO_BORDER:-}"
+PATCH_SCRIPT="${PATCH_SCRIPT:-}"
+SKIP_CLEARANCE="${SKIP_CLEARANCE:-0}"
+EXPORT_WEB_PREVIEW="${EXPORT_WEB_PREVIEW:-0}"
 AUDIO_WAV="${AUDIO_WAV:-output/audio.wav}"
 BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
@@ -23,51 +41,136 @@ PYTHON="${PYTHON:-.venv/bin/python}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SCAFFOLD_DIR="${SCAFFOLD_DIR:-$SCRIPT_DIR}"
 
-DRAFT_DIR="renders/draft_${DRAFT_PRESET}"
-HERO_DIR="renders/draft_cycles_heroes"
+# Resolve mode-aware defaults for shell muxing
+case "$MODE" in
+  fast)
+    : "${STRIDE:=2}"
+    : "${DRAFT_PRESET:=draft-eevee-fast}"
+    : "${DRAFT_WIDTH:=640}"
+    : "${DRAFT_SAMPLES:=6}"
+    : "${HERO_PRESET:=preview-cycles-fast}"
+    : "${HERO_WIDTH:=640}"
+    : "${HERO_SAMPLES:=16}"
+    DRAFT_EXT="jpg"
+    ;;
+  playblast)
+    : "${STRIDE:=2}"
+    : "${DRAFT_PRESET:=playblast}"
+    : "${DRAFT_WIDTH:=640}"
+    : "${DRAFT_SAMPLES:=8}"
+    : "${HERO_PRESET:=preview-cycles-fast}"
+    : "${HERO_WIDTH:=640}"
+    : "${HERO_SAMPLES:=16}"
+    DRAFT_EXT="jpg"
+    ;;
+  animatic)
+    : "${STRIDE:=1}"
+    : "${DRAFT_PRESET:=}"
+    : "${HERO_PRESET:=preview-cycles-fast}"
+    : "${HERO_WIDTH:=640}"
+    : "${HERO_SAMPLES:=16}"
+    HEROES="$BEATS"
+    DRAFT_EXT="png"
+    ;;
+  signoff)
+    : "${STRIDE:=1}"
+    : "${DRAFT_PRESET:=draft-eevee}"
+    : "${DRAFT_WIDTH:=960}"
+    : "${DRAFT_SAMPLES:=16}"
+    : "${HERO_PRESET:=preview-cycles}"
+    : "${HERO_WIDTH:=960}"
+    : "${HERO_SAMPLES:=32}"
+    DRAFT_EXT="png"
+    ;;
+  *)
+    echo "Unknown MODE='$MODE' (expected: fast, playblast, animatic, signoff)" >&2
+    exit 1
+    ;;
+esac
+
+DRAFT_DIR="renders/draft_${MODE}"
+HERO_DIR="renders/draft_cycles_${MODE}"
 DRAFT_MP4="output/draft_preview.mp4"
 HERO_SHEET="output/draft_cycles_sheet.png"
 
-mkdir -p "$DRAFT_DIR" "$HERO_DIR" output logs
+mkdir -p "$HERO_DIR" output logs
+[[ -n "$DRAFT_PRESET" ]] && mkdir -p "$DRAFT_DIR"
 
-# 1. Clearance safety gate first (seconds)
+# 1. Single-process Blender execution (patch + clearance + motion draft + Cycles hero/beat stills)
+PIPE_ARGS=(
+  --mode "$MODE"
+  --start "$START_FRAME"
+  --end "$END_FRAME"
+  --fps "$FPS"
+  --stride "$STRIDE"
+  --heroes "$HEROES"
+  --hero-preset "$HERO_PRESET"
+  --hero-width "$HERO_WIDTH"
+  --hero-samples "$HERO_SAMPLES"
+  --hero-out "$HERO_DIR"
+  --only-missing
+)
+if [[ -n "$DRAFT_PRESET" ]]; then
+  PIPE_ARGS+=(
+    --draft-preset "$DRAFT_PRESET"
+    --draft-width "$DRAFT_WIDTH"
+    --draft-samples "$DRAFT_SAMPLES"
+    --draft-out "$DRAFT_DIR"
+  )
+fi
+[[ "$SKIP_CLEARANCE" == "1" ]] && PIPE_ARGS+=(--skip-clearance)
+[[ -n "$HERO_BORDER" ]] && PIPE_ARGS+=(--border "$HERO_BORDER")
+[[ -n "$PATCH_SCRIPT" ]] && PIPE_ARGS+=(--patch-script "$PATCH_SCRIPT")
+
 "$BLENDER" -b --factory-startup "$BLEND" --python-exit-code 1 \
-  -P "$SCAFFOLD_DIR/clearance_check.py" -- \
-  --start "$START_FRAME" --end "$END_FRAME" --out logs/clearance_draft.json
+  -P "$SCAFFOLD_DIR/draft_pipeline.py" -- "${PIPE_ARGS[@]}"
 
-# 2. Fast motion draft (Workbench or EEVEE)
-FRAME_RANGE="${START_FRAME}-${END_FRAME}-${STRIDE}"
-"$BLENDER" -b --factory-startup "$BLEND" --python-exit-code 1 \
-  -P "$SCAFFOLD_DIR/render_runner.py" -- \
-  --preset "$DRAFT_PRESET" --frames "$FRAME_RANGE" --out "$DRAFT_DIR" \
-  --width "$DRAFT_WIDTH" --fps "$FPS" --samples "$DRAFT_SAMPLES" --only-missing
-
-EFF_FPS=$(( FPS / STRIDE ))
-if [[ "$STRIDE" -eq 1 ]]; then
-  INPUT_ARGS=(-framerate "$FPS" -start_number "$START_FRAME" -i "$DRAFT_DIR/%04d.png")
+# 2. Mux video + contact sheet
+if [[ "$MODE" == "animatic" ]]; then
+  ANIM_ARGS=(
+    "$HERO_DIR"
+    --beats "$HEROES"
+    --end-frame "$END_FRAME"
+    --fps "$FPS"
+    --out "output/animatic.mp4"
+    --sheet "output/animatic_sheet.png"
+    --ffmpeg "$FFMPEG"
+  )
+  [[ -f "$AUDIO_WAV" ]] && ANIM_ARGS+=(--audio "$AUDIO_WAV")
+  "$PYTHON" "$SCAFFOLD_DIR/animatic.py" "${ANIM_ARGS[@]}"
+  echo "Animatic package ready:"
+  echo "  Beat animatic : output/animatic.mp4"
+  echo "  Storyboard    : output/animatic_sheet.png"
 else
-  # Glob ordered strided frames when STRIDE > 1
-  INPUT_ARGS=(-framerate "$EFF_FPS" -pattern_type glob -i "$DRAFT_DIR/[0-9][0-9][0-9][0-9].png")
+  EFF_FPS=$(( FPS / STRIDE ))
+  if [[ "$STRIDE" -eq 1 ]]; then
+    INPUT_ARGS=(-framerate "$FPS" -start_number "$START_FRAME" -i "$DRAFT_DIR/%04d.$DRAFT_EXT")
+  else
+    INPUT_ARGS=(-framerate "$EFF_FPS" -pattern_type glob -i "$DRAFT_DIR/*.$DRAFT_EXT")
+  fi
+
+  if [[ -f "$AUDIO_WAV" ]]; then
+    "$FFMPEG" -y -loglevel error "${INPUT_ARGS[@]}" -i "$AUDIO_WAV" \
+      -c:v libx264 -crf 20 -pix_fmt yuv420p -r "$FPS" \
+      -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart -shortest "$DRAFT_MP4"
+  else
+    "$FFMPEG" -y -loglevel error "${INPUT_ARGS[@]}" \
+      -c:v libx264 -crf 20 -pix_fmt yuv420p -r "$FPS" -movflags +faststart "$DRAFT_MP4"
+  fi
+
+  "$PYTHON" "$SCAFFOLD_DIR/contact_sheet.py" "$HERO_DIR" \
+    --heroes "$HEROES" --out "$HERO_SHEET"
+
+  echo "Draft package ready (MODE=$MODE):"
+  echo "  Motion draft  : $DRAFT_MP4"
+  echo "  Cycles stills : $HERO_SHEET"
 fi
 
-if [[ -f "$AUDIO_WAV" ]]; then
-  "$FFMPEG" -y -loglevel error "${INPUT_ARGS[@]}" -i "$AUDIO_WAV" \
-    -c:v libx264 -crf 20 -pix_fmt yuv420p -r "$FPS" \
-    -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart -shortest "$DRAFT_MP4"
-else
-  "$FFMPEG" -y -loglevel error "${INPUT_ARGS[@]}" \
-    -c:v libx264 -crf 20 -pix_fmt yuv420p -r "$FPS" -movflags +faststart "$DRAFT_MP4"
+# 3. Optional headless interactive 3D HTML viewer
+if [[ "$EXPORT_WEB_PREVIEW" == "1" ]]; then
+  "$BLENDER" -b --factory-startup "$BLEND" --python-exit-code 1 \
+    -P "$SCAFFOLD_DIR/export_web_preview.py" -- \
+    --start "$START_FRAME" --end "$END_FRAME" --fps "$FPS" \
+    --out output/web_preview.html --embed-glb
+  echo "  3D web viewer : output/web_preview.html"
 fi
-
-# 3. 6 Cycles GPU hero look-dev stills + contact sheet
-"$BLENDER" -b --factory-startup "$BLEND" --python-exit-code 1 \
-  -P "$SCAFFOLD_DIR/render_runner.py" -- \
-  --preset preview-cycles --frames "$HEROES" --out "$HERO_DIR" \
-  --width "$HERO_WIDTH" --fps "$FPS" --samples "$HERO_SAMPLES"
-
-"$PYTHON" "$SCAFFOLD_DIR/contact_sheet.py" "$HERO_DIR" \
-  --heroes "$HEROES" --out "$HERO_SHEET"
-
-echo "Draft package ready:"
-echo "  Motion draft  : $DRAFT_MP4"
-echo "  Cycles stills : $HERO_SHEET"
