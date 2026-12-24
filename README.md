@@ -13,6 +13,7 @@ A personal collection of reusable [Agent Skills](https://agentskills.io/) for co
 | [`ship-craft`](skills/ship-craft/SKILL.md) | Manual (`/ship-craft`) | End-to-end build, live execution, adversarial QA, and polish loop to bring web apps, native desktop/mobile apps, or compiled/CLI systems to ship-ready completeness (`web-app`, `native-app`, `cli-systems`). |
 | [`verify-craft`](skills/verify-craft/SKILL.md) | Manual (`/verify-craft`) | Invariant-driven testing, stateful property/fuzzing, formal verification, and mutation-falsification loop to build durable, non-rubber-stamp test suites (`functional-e2e`, `property-fuzz`, `formal-methods`). |
 | [`quant-craft`](skills/quant-craft/SKILL.md) | Manual (`/quant-craft`) | Out-of-sample numerical parameter tuning, global basin discovery, stress-regime ablation, boundary-aware plateau centering, and zero-context red-team audit loop (`trading-quant`, `ml-hyperparams`, `sim-balance`). |
+| [`cinema-craft`](skills/cinema-craft/SKILL.md) | Manual (`/cinema-craft`) | Code-driven photorealistic 3D video production in Blender with a fast-first hybrid pipeline (2–6 min EEVEE motion draft + 6 Cycles GPU hero stills before Master), single timing sheet, multi-round Look-Dev critique, automated delivery QC, seamless shot extension/reshoot, and optional Google Colab MCP cloud GPU offloading (`lookdev-and-architecture`, `reshoot-and-extension`, `colab-gpu-farm`). |
 
 ## Repository Structure
 
@@ -20,7 +21,8 @@ A personal collection of reusable [Agent Skills](https://agentskills.io/) for co
 skills/
 └── <skill-name>/
     ├── SKILL.md
-    └── references/        # Optional domain-specific references loaded on demand
+    ├── references/        # Optional domain-specific references loaded on demand
+    └── scripts/           # Optional reusable production & validation scripts
 ```
 
 ## Installation
