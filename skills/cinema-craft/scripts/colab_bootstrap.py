@@ -29,8 +29,8 @@ def classify_gpu(gpu_name: str) -> dict:
     upper = name.upper()
     if any(k in upper for k in ("H100", "H200", "B100", "B200")):
         return {"gpu": name, "tier": "flagship", "backend": "OPTIX", "est_speedup_vs_m1max": "8-12x", "recommended": True}
-    if any(k in upper for k in ("5090", "4090", "L40S", "L40", "RTX 6000")):
-        return {"gpu": name, "tier": "rt_flagship", "backend": "OPTIX", "est_speedup_vs_m1max": "12-18x", "recommended": True}
+    if any(k in upper for k in ("RTX PRO 6000", "BLACKWELL", "5090", "4090", "L40S", "L40", "RTX 6000")):
+        return {"gpu": name, "tier": "rt_flagship", "backend": "OPTIX", "est_speedup_vs_m1max": "12-20x", "recommended": True}
     if "A100" in upper:
         return {"gpu": name, "tier": "datacenter_high", "backend": "OPTIX", "est_speedup_vs_m1max": "5-7x", "recommended": True}
     if any(k in upper for k in ("L4", "A10", "3090", "4080", "3080")):

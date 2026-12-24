@@ -13,11 +13,32 @@ Code-driven 3D scenes have a decisive advantage over pixel-diffusion video gener
 4. Record SHA-256 hashes of all protected Part 1 files before starting and re-verify after delivery.
 
 ### Seam Continuity Verification (Mandatory Before Full Render!)
-Before committing GPU hours to Part 2:
+Before committing GPU hours to Part 2 (at Pre-Master Sign-Off—can be deferred during exploratory multi-part story drafts):
 1. Render the **exact last frame of Part 1** (e.g., frame `240`) inside `scene_full.blend` with identical width, samples, threshold, shutter, and AgX settings.
 2. Compare it against existing `renders/frames/0240.png` — target **SSIM ≥ 0.999** (within normal GPU floating-point variance) with zero lighting, fog, foliage, or exposure pop.
 3. Verify first-order continuity into frame `241` (position, rotation angular velocity, DOF focus distance, ambient wind/drift) and render a short **seam clip** (e.g., frames `225–265`) to inspect playback across the splice.
 4. **Audio Seam**: If Part 1's WAV had an ending fade-out, re-stitch only the final ~200 ms tail seamlessly into Part 2's ambience while keeping the earlier audio bit-exact, then verify 0-sample lag across all foley cues.
+
+---
+
+## 1.5 Multi-Part Story Continuation & Preventing `.blend` Snowball Bloat
+
+When extending a multi-part story across several beats (Part 1 → Part 2 → Part 3 → Part 4+):
+1. **Chain Fast Drafts First, Master Once at the End**:
+   - You do **not** need to render Part 3's 5-hour Cycles Master before starting Part 4! The packed `.blend` already locks frame `N`'s exact camera pose, optics, lighting, and wind phase.
+   - Keep each exploratory continuation in **`MODE=previz`** (for pacing approval) or **`MODE=fast`** (640×360 12fps non-RT EEVEE + 6 fast 16spp Cycles hero stills), and splice a continuous `output/rough_cut_draft.mp4` via `ffmpeg` so the director reviews the whole story arc quickly.
+   - Defer expensive **24fps raytraced `MODE=signoff` EEVEE**, **112-sample seam renders**, **Stage 3C 1280×720 benchmarks**, and **offline HTML review players** until the full story is picture-locked and ready for Stage 4 Final Master.
+2. **Prune Off-Camera Historical Geometry (`scripts/frustum_cull.py`)**:
+   - Stacking 4+ parts of dense procedural foliage/props into a single `.blend` can balloon it past **1 GB** and slow EEVEE from ~0.3 s/frame to **8+ s/frame** (turning a 2-minute draft into a 35-minute stall!).
+   - Before rendering a new segment `[start, end]`, audit dead geometry with:
+     ```bash
+     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup scene_partN.blend \
+       --python-exit-code 1 -P scaffold/frustum_cull.py -- \
+       --start 721 --end 960 --step 2 --margin 0.25 \
+       --keep-prefix Sun --keep-prefix Sky --keep-prefix CanopyShadow \
+       --out logs/cull_report.json
+     ```
+   - Pass `--apply --out-blend scene_partN_slim.blend` (or `--purge` for a dedicated shot-only `.blend`) to hide/remove meshes that **never enter the padded camera frustum** during `[start, end]`, while keeping shadow-casting canopies and bounce surfaces via `--keep-prefix` / `--keep-collection`. Always verify the join frame (`start - 1`) still matches reference lighting/shadows before final Master!
 
 ---
 

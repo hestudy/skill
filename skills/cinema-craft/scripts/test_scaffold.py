@@ -31,6 +31,7 @@ import colab_bootstrap
 import animatic
 import draft_pipeline
 import export_web_preview
+import frustum_cull
 
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 
@@ -264,6 +265,7 @@ def main():
         assert colab_bootstrap.classify_gpu("NVIDIA A100-SXM4-40GB, 40960 MiB")["recommended"] is True
         assert colab_bootstrap.classify_gpu("NVIDIA L4, 23034 MiB")["backend"] == "OPTIX"
         assert colab_bootstrap.classify_gpu("NVIDIA H100 80GB HBM3")["tier"] == "flagship"
+        assert colab_bootstrap.classify_gpu("NVIDIA RTX PRO 6000 Blackwell")["tier"] == "rt_flagship"
         assert colab_bootstrap.classify_gpu("Tesla T4, 15360 MiB")["recommended"] is False
         assert colab_bootstrap.classify_gpu("")["tier"] == "cpu_only"
         assert colab_bootstrap.blender_linux_url("5.1.2") == (
@@ -273,13 +275,39 @@ def main():
         assert res_tar.is_file() and res_tar.stat().st_size > 100
         print("[PASS] colab pack & bootstrap: bundle SHA-256, GPU tier guard (A100/L4/H100 vs T4/CPU), Blender URL, result tarball")
 
-        # 7. Fast draft pipeline CLI defaults, beat animatic builder, and headless 3D web preview HTML
+        # 7. Fast draft pipeline CLI defaults (incl. previz), beat animatic, frustum_cull, and 3D web preview HTML
+        dp_previz = draft_pipeline.parse_args(["--mode", "previz", "--start", "1", "--end", "96"])
+        assert (dp_previz.draft_preset, dp_previz.stride, dp_previz.skip_heroes, dp_previz.hero_preset) == (
+            "playblast", 2, True, None
+        )
         dp_fast = draft_pipeline.parse_args(["--mode", "fast", "--start", "1", "--end", "96"])
         assert (dp_fast.draft_preset, dp_fast.stride, dp_fast.hero_preset, dp_fast.hero_samples) == (
             "draft-eevee-fast", 2, "preview-cycles-fast", 16
         )
         dp_anim = draft_pipeline.parse_args(["--mode", "animatic", "--start", "1", "--end", "96"])
         assert dp_anim.draft_preset is None and dp_anim.hero_preset == "preview-cycles-fast"
+
+        # Frustum culling geometry & protection tests
+        cam_p = (0.0, 0.0, 0.0)
+        cam_r, cam_u, cam_f = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0)
+        assert frustum_cull.aabb_visible_in_frustum((-0.5, -0.5, -5.0), (0.5, 0.5, -4.0), cam_p, cam_r, cam_u, cam_f, 0.6, 0.4) is True
+        assert frustum_cull.aabb_visible_in_frustum((-0.5, -0.5, 2.0), (0.5, 0.5, 4.0), cam_p, cam_r, cam_u, cam_f, 0.6, 0.4) is False
+        assert frustum_cull.aabb_visible_in_frustum((20.0, 0.0, -5.0), (21.0, 1.0, -4.0), cam_p, cam_r, cam_u, cam_f, 0.6, 0.4) is False
+        cull_rep = frustum_cull.summarize_cull_candidates(
+            [
+                {"name": "HeroOak", "polygons": 12000, "collections": ["Main"]},
+                {"name": "CanopyShadow", "polygons": 8000, "collections": ["Canopy"]},
+                {"name": "SkyDome", "polygons": 500, "collections": ["Lighting"]},
+                {"name": "OldPart1Leaves", "polygons": 50000, "collections": ["Part1"]},
+            ],
+            visible_names={"HeroOak"},
+            keep_prefixes=("Canopy",),
+            keep_collections=("Lighting",),
+        )
+        assert cull_rep["visible_meshes"] == 1
+        assert cull_rep["protected_meshes"] == 2
+        assert cull_rep["cullable_names"] == ["OldPart1Leaves"]
+        assert cull_rep["polygon_reduction_pct"] > 70.0
 
         durs = animatic.compute_beat_durations([1, 4, 8, 12], end_frame=12, fps=24)
         assert durs == [(1, 3 / 24), (4, 4 / 24), (8, 4 / 24), (12, 1 / 24)]

@@ -2,6 +2,8 @@
 # Headless Pre-Production Draft Pipeline (Single-Process Blender + Fast Modes)
 #
 # Modes (set MODE=...):
+#   - previz        : ~5-25s total! Stage 1 Camera Lock ONLY: clearance + Workbench 640x360 12fps
+#                     JPEG + synced WAV -> output/previz.mp4 (skips Cycles hero stills)
 #   - fast (default): ~15-45s total! Single Blender launch -> clearance +
 #                     draft-eevee-fast (640x360, STRIDE=2 12fps, JPEG, no RT/MB/comp)
 #                     + 6 Cycles hero stills (preview-cycles-fast: 640x360, 16spp, FAST OIDN, persistent)
@@ -43,6 +45,16 @@ SCAFFOLD_DIR="${SCAFFOLD_DIR:-$SCRIPT_DIR}"
 
 # Resolve mode-aware defaults for shell muxing
 case "$MODE" in
+  previz)
+    : "${STRIDE:=2}"
+    : "${DRAFT_PRESET:=playblast}"
+    : "${DRAFT_WIDTH:=640}"
+    : "${DRAFT_SAMPLES:=8}"
+    : "${HERO_PRESET:=}"
+    : "${HERO_WIDTH:=640}"
+    : "${HERO_SAMPLES:=0}"
+    DRAFT_EXT="jpg"
+    ;;
   fast)
     : "${STRIDE:=2}"
     : "${DRAFT_PRESET:=draft-eevee-fast}"
@@ -83,7 +95,7 @@ case "$MODE" in
     DRAFT_EXT="png"
     ;;
   *)
-    echo "Unknown MODE='$MODE' (expected: fast, playblast, animatic, signoff)" >&2
+    echo "Unknown MODE='$MODE' (expected: previz, fast, playblast, animatic, signoff)" >&2
     exit 1
     ;;
 esac
@@ -91,25 +103,33 @@ esac
 DRAFT_DIR="renders/draft_${MODE}"
 HERO_DIR="renders/draft_cycles_${MODE}"
 DRAFT_MP4="output/draft_preview.mp4"
+[[ "$MODE" == "previz" ]] && DRAFT_MP4="output/previz.mp4"
 HERO_SHEET="output/draft_cycles_sheet.png"
 
-mkdir -p "$HERO_DIR" output logs
+mkdir -p output logs
+[[ -n "$HERO_PRESET" ]] && mkdir -p "$HERO_DIR"
 [[ -n "$DRAFT_PRESET" ]] && mkdir -p "$DRAFT_DIR"
 
-# 1. Single-process Blender execution (patch + clearance + motion draft + Cycles hero/beat stills)
+# 1. Single-process Blender execution (patch + clearance + motion draft + optional Cycles hero/beat stills)
 PIPE_ARGS=(
   --mode "$MODE"
   --start "$START_FRAME"
   --end "$END_FRAME"
   --fps "$FPS"
   --stride "$STRIDE"
-  --heroes "$HEROES"
-  --hero-preset "$HERO_PRESET"
-  --hero-width "$HERO_WIDTH"
-  --hero-samples "$HERO_SAMPLES"
-  --hero-out "$HERO_DIR"
   --only-missing
 )
+if [[ -n "$HERO_PRESET" ]]; then
+  PIPE_ARGS+=(
+    --heroes "$HEROES"
+    --hero-preset "$HERO_PRESET"
+    --hero-width "$HERO_WIDTH"
+    --hero-samples "$HERO_SAMPLES"
+    --hero-out "$HERO_DIR"
+  )
+else
+  PIPE_ARGS+=(--skip-heroes)
+fi
 if [[ -n "$DRAFT_PRESET" ]]; then
   PIPE_ARGS+=(
     --draft-preset "$DRAFT_PRESET"
@@ -158,12 +178,17 @@ else
       -c:v libx264 -crf 20 -pix_fmt yuv420p -r "$FPS" -movflags +faststart "$DRAFT_MP4"
   fi
 
-  "$PYTHON" "$SCAFFOLD_DIR/contact_sheet.py" "$HERO_DIR" \
-    --heroes "$HEROES" --out "$HERO_SHEET"
+  if [[ "$MODE" == "previz" ]]; then
+    echo "Previz package ready (Camera Lock gate):"
+    echo "  Previz clip   : $DRAFT_MP4"
+  else
+    "$PYTHON" "$SCAFFOLD_DIR/contact_sheet.py" "$HERO_DIR" \
+      --heroes "$HEROES" --out "$HERO_SHEET"
 
-  echo "Draft package ready (MODE=$MODE):"
-  echo "  Motion draft  : $DRAFT_MP4"
-  echo "  Cycles stills : $HERO_SHEET"
+    echo "Draft package ready (MODE=$MODE):"
+    echo "  Motion draft  : $DRAFT_MP4"
+    echo "  Cycles stills : $HERO_SHEET"
+  fi
 fi
 
 # 3. Optional headless interactive 3D HTML viewer

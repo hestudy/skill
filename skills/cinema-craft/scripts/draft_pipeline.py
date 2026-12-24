@@ -5,6 +5,8 @@ and Cycles GPU hero stills in ONE Blender invocation so scene.blend and GPU cont
 loaded only once instead of 3 cold starts.
 
 Modes:
+  - previz    : playblast (Workbench 640x360, STRIDE=2, JPEG) + clearance ONLY
+                (skips Cycles hero stills for ultra-fast blocking & Camera Lock)
   - fast      : draft-eevee-fast (640x360, STRIDE=2, 6spp, JPEG, no RT/MB/comp)
                 + preview-cycles-fast (640x360, 16spp, FAST OIDN, persistent_data)
   - playblast : playblast (Workbench 640x360, STRIDE=2, JPEG)
@@ -32,6 +34,16 @@ import clearance_check
 import render_runner
 
 MODE_DEFAULTS = {
+    "previz": {
+        "draft_preset": "playblast",
+        "draft_width": 640,
+        "draft_samples": 8,
+        "stride": 2,
+        "hero_preset": None,
+        "hero_width": 640,
+        "hero_samples": 0,
+        "skip_heroes": True,
+    },
     "fast": {
         "draft_preset": "draft-eevee-fast",
         "draft_width": 640,
@@ -40,6 +52,7 @@ MODE_DEFAULTS = {
         "hero_preset": "preview-cycles-fast",
         "hero_width": 640,
         "hero_samples": 16,
+        "skip_heroes": False,
     },
     "playblast": {
         "draft_preset": "playblast",
@@ -49,6 +62,7 @@ MODE_DEFAULTS = {
         "hero_preset": "preview-cycles-fast",
         "hero_width": 640,
         "hero_samples": 16,
+        "skip_heroes": False,
     },
     "animatic": {
         "draft_preset": None,
@@ -58,6 +72,7 @@ MODE_DEFAULTS = {
         "hero_preset": "preview-cycles-fast",
         "hero_width": 640,
         "hero_samples": 16,
+        "skip_heroes": False,
     },
     "signoff": {
         "draft_preset": "draft-eevee",
@@ -67,6 +82,7 @@ MODE_DEFAULTS = {
         "hero_preset": "preview-cycles",
         "hero_width": 960,
         "hero_samples": 32,
+        "skip_heroes": False,
     },
 }
 
@@ -115,6 +131,8 @@ def parse_args(argv=None):
         opt.hero_width = defaults["hero_width"]
     if opt.hero_samples is None:
         opt.hero_samples = defaults["hero_samples"]
+    if defaults.get("skip_heroes", False):
+        opt.skip_heroes = True
     if not opt.draft_out and opt.draft_preset:
         opt.draft_out = f"renders/draft_{opt.draft_preset}"
     return opt
@@ -173,7 +191,7 @@ def main():
         report["steps"]["motion_draft"] = render_runner.render_frames(scene, d_opt)
 
     # 3. Cycles hero / beat stills pass
-    if not opt.skip_heroes and opt.heroes.strip():
+    if not opt.skip_heroes and opt.hero_preset and opt.heroes.strip():
         h_argv = [
             "--preset", opt.hero_preset,
             "--frames", opt.heroes,

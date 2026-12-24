@@ -16,6 +16,13 @@ Never dump geometry, lighting, camera, and rendering into a single giant script.
 
 > **Empirical Rule (Lighting Boundary)**: Keep exterior emissive backdrop planes (`Far wall`, dawn/night sky gradients) and out-of-focus bokeh light shaders inside `lighting.py` (or expose clean shader hooks invoked by `lighting.py`). That way a "midnight neon → golden dawn" reshoot touches ONLY `lighting.py` with zero geometry edits.
 
+## 1.5 Blocking-First & Frustum-Only Detailing (Studio Order)
+
+Never sculpt 40,000 procedural leaves, 400 individual feathers, or dense displaced ground scatter BEFORE the camera path and beat timing are approved:
+1. **Stage 1 Proxy Previz (`MODE=previz`)**: Build clean silhouette-accurate proxies (simple trunks, terrain elevation, bounding-volume hero rigs, rough arches) driven by `pace.py` + `sound.py`. Render `output/previz.mp4` via Workbench 12fps in seconds so the director locks **story beats, speed, framing, and clearance** before any heavy geometry exists.
+2. **Stage 2 Frustum-Only Detailing**: Once the camera path is locked, sample the camera's sightline corridor across `[start, end]` and put high-density procedural foliage, multi-scale bark displacement, and hero micro-detail **strictly inside the camera frustum + shadow-caster strip**. Keep unseen slopes and behind-camera zones low-poly (or instanced) so `.blend` files stay under ~200–300 MB and EEVEE/Cycles startup stays fast.
+3. **Cap Exploratory Look-Dev**: Aim for **3 focused Look-Dev passes** (`round0` → `round3`) using `preview-cycles-fast` (16spp + FAST OIDN) + `--patch-script` + `--border`. Stop and show the director rather than burning 60+ minutes on unrequested `round6`–`round8` micro-polish or custom interactive HTML players during draft review.
+
 ## 2. Anti-Plastic Photorealism Checklist
 
 Inspect every Look-Dev still against these concrete failure modes:
