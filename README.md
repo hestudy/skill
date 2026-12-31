@@ -13,7 +13,7 @@ A personal collection of reusable [Agent Skills](https://agentskills.io/) for co
 | [`ship-craft`](skills/ship-craft/SKILL.md) | Manual (`/ship-craft`) | End-to-end build, live execution, adversarial QA, and polish loop to bring web apps, native desktop/mobile apps, or compiled/CLI systems to ship-ready completeness (`web-app`, `native-app`, `cli-systems`). |
 | [`verify-craft`](skills/verify-craft/SKILL.md) | Manual (`/verify-craft`) | Invariant-driven testing, stateful property/fuzzing, formal verification, and mutation-falsification loop to build durable, non-rubber-stamp test suites (`functional-e2e`, `property-fuzz`, `formal-methods`). |
 | [`quant-craft`](skills/quant-craft/SKILL.md) | Manual (`/quant-craft`) | Out-of-sample numerical parameter tuning, global basin discovery, stress-regime ablation, boundary-aware plateau centering, and zero-context red-team audit loop (`trading-quant`, `ml-hyperparams`, `sim-balance`). |
-| [`character-3d-craft`](skills/character-3d-craft/SKILL.md) | Manual (`/character-3d-craft`) | Tool-agnostic head-body split or multi-view 3D character reconstruction, headless DCC cleanup, seamless collar/bare-neck assembly, humanoid rigging, safe web decimation, stylized lookdev, and multi-view visual QA loop (`seam-and-rig`, `qa-checklist`). |
+| [`character-3d-craft`](skills/character-3d-craft/SKILL.md) | Manual (`/character-3d-craft`) | Tool-agnostic head-body split or multi-view 3D character reconstruction, headless DCC cleanup, seamless collar/bare-neck assembly, humanoid rigging, optional facial expressions, safe web decimation, stylized lookdev, and multi-view visual QA loop (`seam-and-rig`, `facial-expressions`, `qa-checklist`). |
 
 ## Repository Structure
 

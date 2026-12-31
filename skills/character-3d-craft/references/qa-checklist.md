@@ -15,6 +15,9 @@
 | Shiny plastic skin/hair in real-time rendering | Raw PBR roughness too low and specular too high for anime/stylized shading. | Clamp roughness to `[0.60, 0.94]`, lower specular intensity, soften normal strength, and add cool/warm rim light. |
 | 3D model looks tiny next to 2D concept art in comparison sheets | Excessive empty camera margin or different A-pose vs 3/4 widths. | Auto-trim empty borders using corner-background color delta and scale all full-body panels to an identical vertical figure height. |
 | Headless preview crashes on WebGL creation | Preview sandbox disables GPU (`GL_VENDOR = Disabled`). | Probe `webgl2`/`webgl` context before creating the renderer; mount a pre-captured real-GPU turntable/preset fallback when unavailable. |
+| Sliding eyelid flap invisible or snapped to bangs/nose (Route A) | `closest_point_on_mesh` snapped to protruding bangs/nose, or missing `bm.verts.index_update()` mapped all UVs to transparent corner `(-1)`. | Use frontal `ray_cast` skipping overhanging bangs and back-of-head hits, recess `Basis` `~4 mm` behind upper crease, and call `bm.verts.index_update()` before assigning UVs. |
+| Wrapped VRM face retains default brown eyes/black brows or leaves cheek/chin sliver (Route B) | VRM materials import as Unlit/MToon (skipping `Principled BSDF` lookup), or head cutout removed chin underside. | Find `TEX_IMAGE` nodes regardless of shader type, retint and rebuild matte `Principled BSDF`, keep chin underside intact, and tuck cut rim `~4–6 mm` behind wrapped perimeter. |
+| Ghost eyelashes or double mouth visible under 2D expression overlay (Route C) | Underlying 4K `Normal Map` still shades sculpted original lashes/lips, or erase feather is too wide. | Use a tight opaque skin-cover core and multiply original `Normal Map` strength by `(1 - expr_alpha)` across the overlay region. |
 
 ## Multi-View Visual Sign-Off Checklist
 
@@ -26,4 +29,5 @@ Inspect every item on actual rendered images (both offline DCC renders and real-
 - [ ] Crisp 4K-derived facial detail verified side-by-side against the concept art at equal figure height.
 - [ ] Posed skeletal test frame confirms natural torso/head/arm motion with zero face warping and zero behind-the-ear hair detachment.
 - [ ] Lightweight real-time WebGL close-ups (`face` + `side`) match offline face cleanliness with zero UV smears, normal blotches, or console errors.
+- [ ] If facial expressions were added, verify `Neutral`, `Blink`, `Smile`, `Surprised`, `Serious`, and `Talk` at both `0°` front and `30°` 3/4 angles (confirming zero eyelid clipping, zero normal-map ghosting, and clean jaw/cheek seams).
 - [ ] Preview fallback verified in headless preview with zero runtime errors and clean layout.

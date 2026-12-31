@@ -13,6 +13,7 @@ Turn a 2D character concept sheet or 3-view turnaround into a clean, poseable, r
 Read the matching references before generating or editing meshes:
 
 - **Head-body alignment, collar/bare-neck blending, hair-rig sync, safe decimation & stylized lookdev** → [`references/seam-and-rig.md`](references/seam-and-rig.md)
+- **Optional facial expressions (scenario matrix: eyelid flap, VRM wrap, frontal `UV1` swap & A+C hybrid)** → [`references/facial-expressions.md`](references/facial-expressions.md)
 - **Defect fixes & multi-view visual sign-off checklist** → [`references/qa-checklist.md`](references/qa-checklist.md)
 
 Discover what is available in the current environment—never hardcode a single vendor or GUI:
@@ -53,6 +54,7 @@ Apply [`references/seam-and-rig.md`](references/seam-and-rig.md) in a determinis
 ## 5. Rig, de-plasticize & export dual assets
 
 - **Layered humanoid rigging**: fit a clean humanoid armature (`Hips` → `Head`, arms, legs) to the A-pose joint centers. Auto-weight the body, bind the swapped head strictly to `Head`/`Neck` with a smooth neck blend, and sync the body's tucked upper back-hair weights to `Head`/`Neck` so head turns never split hair behind the ears.
+- **Optional facial expressions**: if expressions or lip-sync are requested, consult [`references/facial-expressions.md`](references/facial-expressions.md) and select the route matching the goal—**Route A** (ray-cast sliding eyelid flaps + brow/cheek morphs) to preserve 100% original 4K face fidelity, **Route B** (standard VRM/ARKit face topology wrap + retargeted textures) for real 3D open-mouth lip-sync/tracking, **Route C** (frontal `UV1` 2D expression overlays + normal-map attenuation) for comic/stylized swaps, or **Hybrid A+C** (3D eyelid blink + `UV1` mouth visemes).
 - **Stylized material tuning**: raise roughness floor (`~0.58–0.94`), lower specular intensity, and temper normal-map strength to eliminate plastic sheen. In real-time viewers, disable character `receiveShadow` (cast shadow onto the ground plane only) to prevent face shadow acne, and mask inverted-hull outlines inside tucked bare-neck seams.
 - **Dual delivery & safe web decimation**: keep full-resolution master files (DCC project + high-res `.glb`) alongside a lightweight real-time `.glb` (`~35K–70K` tris, `1K–1.5K` compressed textures). Before running collapse decimation on auto-unwrapped AI meshes, **clear imported custom split normals and lock all UV-seam, mesh-boundary, and neck-seam vertices**, then re-transfer smooth seam normals from an intact reference surface afterward.
 - **Preview resilience**: in web showcases, probe WebGL context availability before creating the renderer and mount a pre-rendered interactive fallback when GPU is disabled in preview sandboxes.
